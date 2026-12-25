@@ -11,11 +11,11 @@ Features:
 - Read-size limits and read-only by default; you can extend to write/delete with care.
 
 Usage (development):
-    pip install mcp-server
-    python mcp_filesystem_server.py
+    pip install "mcp>=2.0.0"
+    python fs-server.py
 
 Then connect an MCP host (eg. Claude Desktop or the MCP Inspector) using stdio transport
-or run `mcp dev mcp_filesystem_server.py` if you have the MCP dev tooling installed.
+or run `mcp dev fs-server.py` if you have the MCP dev tooling installed.
 
 IMPORTANT SECURITY NOTE: Running a filesystem MCP exposes local files to whatever MCP client
 connects (for example an LLM host). Only run this server in trusted environments and/or
@@ -28,18 +28,18 @@ import typing as t
 import json
 
 try:
-    from mcp.server.fastmcp import FastMCP
-except Exception as e:
+    from mcp.server.mcpserver import MCPServer
+except ImportError as e:
     raise RuntimeError(
-        "Missing MCP Python SDK. Install it (pip install mcp-server or check the SDK docs)."
-    )
+        "Missing MCP server SDK. Install it with: pip install 'mcp>=2.0.0'."
+    ) from e
 
 # Configuration
 ROOT_DIR = Path(os.environ.get("MCP_FS_ROOT", "."))  # root of allowed filesystem access
 READ_LIMIT_BYTES = int(os.environ.get("MCP_FS_READ_LIMIT", "200000"))  # 200 KB default
 NAME = "Filesystem"
 
-mcp = FastMCP(NAME)
+mcp = MCPServer(NAME)
 
 # Helper utilities
 def _resolve_path(user_path: str) -> Path:

@@ -1,0 +1,8 @@
+mcp>=2.0.0
+httpx2>=2.18.1
+requests>=2.32.0
+python-dotenv>=1.0.0
+cohere>=5.0.0
+google-genai>=1.0.0
+mistralai>=1.0.0
+openai>=1.0.0

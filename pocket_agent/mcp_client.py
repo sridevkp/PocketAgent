@@ -1,3 +1,4 @@
+import logging
 import sys
 import httpx2
 from contextlib import AsyncExitStack
@@ -5,6 +6,10 @@ from contextlib import AsyncExitStack
 from mcp.client.stdio import stdio_client, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client
 from mcp.client.session import ClientSession
+from mcp.shared.exceptions import MCPError
+
+
+logger = logging.getLogger(__name__)
 
 
 class MCPClient:
@@ -37,6 +42,21 @@ class MCPClient:
             self.stdio, self.write = stdio_transport
 
             await self._initialize_session()
+        except Exception as exc:
+            await self.exit_stack.aclose()
+            if isinstance(exc, MCPError):
+                logger.error(
+                    "The local MCP server rejected session setup (code %s): %s. "
+                    "Check that the server script and MCP protocol version are correct.",
+                    exc.code,
+                    exc.message,
+                )
+            else:
+                logger.exception(
+                    "Could not connect to the local MCP server. Check that the script "
+                    "exists, starts successfully, and uses the MCP protocol."
+                )
+            raise
         except BaseException:
             await self.exit_stack.aclose()
             raise
@@ -74,8 +94,8 @@ class MCPClient:
                 )
             )
 
-            # Streamable HTTP returns read, write and session ID getter.
-            read_stream, write_stream, _ = (
+            # Streamable HTTP returns the read and write streams.
+            read_stream, write_stream = (
                 await self.exit_stack.enter_async_context(
                     streamable_http_client(
                         server_url,
@@ -89,6 +109,22 @@ class MCPClient:
 
             await self._initialize_session()
 
+        except Exception as exc:
+            await self.exit_stack.aclose()
+            if isinstance(exc, MCPError):
+                logger.error(
+                    "The remote MCP server rejected session setup (code %s): %s. "
+                    "The server may not provide the cause; check the endpoint, token permissions, "
+                    "protocol compatibility, and server-side logs.",
+                    exc.code,
+                    exc.message,
+                )
+            else:
+                logger.exception(
+                    "Could not connect to the remote MCP server. Check the endpoint, "
+                    "authentication token, and network connection."
+                )
+            raise
         except BaseException:
             await self.exit_stack.aclose()
             raise
@@ -103,8 +139,18 @@ class MCPClient:
         # List available tools
         response = await self.session.list_tools()
         self.tools = response.tools
-        print("[DEBUG] Connected to server with tools:", [t.name for t in self.tools])
+        if self.tools:
+            logger.info("Connected to MCP server; discovered %d tool(s).", len(self.tools))
+        else:
+            logger.warning(
+                "Connected to the MCP server, but it exposed no tools. "
+                "Check the server's tool configuration."
+            )
 
     async def close(self):
         """Gracefully close all resources"""
-        await self.exit_stack.aclose()
+        try:
+            await self.exit_stack.aclose()
+        except Exception:
+            logger.exception("Failed to close MCP connection resources cleanly.")
+            raise

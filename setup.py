@@ -5,7 +5,7 @@ setup(
     version='0.2.0',
     packages=find_packages(),
     install_requires=[
-        'mcp>=0.1.0',
+        'mcp>=2.0.0',
     ],
     entry_points={
         'console_scripts': [

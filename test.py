@@ -1,6 +1,8 @@
 import random, os
 import asyncio
+import sys
 from dotenv import load_dotenv
+from mcp.shared.exceptions import MCPError
 load_dotenv()
 
 from pocket_agent.llm import MistralLLM, GenaiLLM, CoherelLLM
@@ -33,18 +35,19 @@ agent.register_tool(http_get)
 
 
 async def main():
-    # file_system_mcp = MCPClient()
-    # await file_system_mcp.connect_to_local_server("fs-server.py")
-    # agent.register_mcp(file_system_mcp)
-
-    github_mcp = MCPClient()
-    await github_mcp.connect_to_streamable_http_server(
-        "https://api.githubcopilot.com/mcp/",
-        bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
-        )
-    agent.register_mcp(github_mcp)
-
+    github_mcp = None
+    file_system_mcp = MCPClient()
     try:
+        await file_system_mcp.connect_to_local_server("fs-server.py")
+        agent.register_mcp(file_system_mcp)
+
+        github_mcp = MCPClient()
+        await github_mcp.connect_to_streamable_http_server(
+            "https://api.githubcopilot.com/mcp/",
+            bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
+        )
+        agent.register_mcp(github_mcp)
+
         while True:
             prompt = input("> ").strip()
             if prompt:
@@ -53,10 +56,19 @@ async def main():
                 output = await agent.ainvoke(prompt, True)
                 print(f"@ {output}")
     finally:
-        # await file_system_mcp.close()
-        await github_mcp.close()
-        print("🔌 MCP connection closed.")
+        try:
+            if github_mcp is not None:
+                await github_mcp.close()
+        finally:
+            await file_system_mcp.close()
+        print("MCP connections closed.")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except MCPError:
+        raise SystemExit(1) from None
+    except Exception as exc:
+        print(f"Pocket Agent stopped: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None

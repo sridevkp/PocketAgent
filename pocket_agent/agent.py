@@ -1,3 +1,4 @@
+import logging
 import json
 
 from .utils import extract_json_objects
@@ -5,6 +6,8 @@ from .system import SYSTEM_PROMPT_TEMPLATE
 from .tool import Tool
 from .llm import LLM
 
+
+logger = logging.getLogger(__name__)
 
 
 class Agent:
@@ -42,7 +45,7 @@ class Agent:
                 mcp_tool_wrapper,
                 name=name,
                 description=tool.description,
-                schema=tool.inputSchema
+                schema=tool.input_schema
             )
 
 
@@ -71,7 +74,10 @@ class Agent:
                         tool_input = step.get("input")
 
                         if tool_name not in self.tools:
-                            print(f"Unknown tool: {tool_name}")
+                            logger.warning(
+                                "The model requested unregistered tool %r; stopping this response.",
+                                tool_name,
+                            )
                             break
 
                         observation = {
@@ -80,7 +86,12 @@ class Agent:
                         }
                         if debug : print(f"[DEBUG:78] {observation}")
                         history.append({"role":"user", "content": json.dumps(observation)})
-            except Exception as e:
-                print(f"Something went wrong: {e}")
+            except Exception as exc:
+                logger.error(
+                    "Agent request failed. Check the LLM provider, tool configuration, "
+                    "and any connected MCP server. Error: %s",
+                    exc,
+                )
+                print("Agent request failed. Check the application logs for details.")
                 break
 
