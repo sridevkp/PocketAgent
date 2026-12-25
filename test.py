@@ -31,21 +31,22 @@ def get_temperature(place_name: str) -> int:
     """
     return random.randrange(23,40)
 
-# agent.register_tool(http_get)
+agent.register_tool(http_get)
 
+agent.register_skills("skills")
 
 async def main():
     github_mcp = MCPClient()
     file_system_mcp = MCPClient()
     try:
-        # await file_system_mcp.connect_to_local_server("fs-server.py")
-        # agent.register_mcp(file_system_mcp)
+        await file_system_mcp.connect_to_local_server("fs-server.py")
+        agent.register_mcp(file_system_mcp)
 
-        # await github_mcp.connect_to_streamable_http_server(
-        #     "https://api.githubcopilot.com/mcp/",
-        #     bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
-        # )
-        # agent.register_mcp(github_mcp)
+        await github_mcp.connect_to_streamable_http_server(
+            "https://api.githubcopilot.com/mcp/",
+            bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
+        )
+        agent.register_mcp(github_mcp)
 
         while True:
             prompt = input("> ").strip()

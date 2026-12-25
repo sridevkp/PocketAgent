@@ -69,3 +69,18 @@ print(skill.resources)
 
 Discovery uses keyword matching. Skills are not automatically activated, and
 resource files are referenced by path without being loaded or executed.
+
+The agent's `ContextManager` assembles base instructions, registered tool
+definitions, skill metadata, optional active skill instructions, and the
+conversation history before each LLM call. It can also be used directly:
+
+```python
+system_instruction, messages = agent.context_manager.build(
+    history=agent.chat_history,
+    prompt="Review this Python function",
+    active_skills=["code-review"],
+)
+```
+
+Active skill instructions are included only when explicitly requested. Unknown
+active skill names are ignored with a warning.

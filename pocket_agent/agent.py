@@ -1,13 +1,14 @@
 import logging
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 from .utils import extract_json_objects
-from .system import SYSTEM_PROMPT_TEMPLATE
 from .tool import Tool
 from .llm import LLM
 from .skill import Skill
 from .skill_registry import SkillRegistry
+from .context import ContextManager
 
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,11 @@ class Agent:
         self.context = context
         self.chat_history: list[dict[str, str]] = []
         self.skills = SkillRegistry()
+        self.context_manager = ContextManager(
+            system_context=context,
+            tool_registry=self.tools,
+            skill_registry=self.skills,
+        )
 
     def register_skill(self, path: str | Path) -> Skill:
         """Load and register one skill directory."""
@@ -62,18 +68,53 @@ class Agent:
             )
 
 
-    async def ainvoke(self, prompt, debug=False):
-        tools = "\n".join( str(tool) for tool in self.tools.values())
-        SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(context=self.context,tools=tools)
+    async def ainvoke(
+        self,
+        prompt,
+        debug=False,
+        active_skills: Iterable[str | Skill] | str | Skill | None = None,
+    ):
+        if active_skills is None:
+            requested_skills = []
+        elif isinstance(active_skills, (str, Skill)):
+            requested_skills = [active_skills]
+        else:
+            requested_skills = list(active_skills)
 
-        history = self.chat_history.copy()
-        history.append(
-            {"role": "user", "content": json.dumps({"type": "user", "user": prompt})}
+        try:
+            discovered_skills = self.skills.discover(prompt)
+        except Exception as exc:
+            logger.warning(
+                "Skill discovery failed; continuing without automatically activated skills: %s",
+                exc,
+            )
+            discovered_skills = []
+
+        active = []
+        for skill in [*requested_skills, *discovered_skills]:
+            if isinstance(skill, Skill) and not skill.instructions.strip():
+                logger.warning(
+                    "Skipping active skill %r because it has no instructions.",
+                    skill.name,
+                )
+                continue
+            active.append(skill)
+
+        system_instruction, history = self.context_manager.build(
+            history=self.chat_history,
+            prompt=prompt,
+            active_skills=active,
         )
+        print(f"[DEBUG:52] system_instruction: {system_instruction}")
 
         while True:
+            print(f"[DEBUG:54] history: {history}")
+            
             try:
-                response = self.llm.generate_response(system_instruction=SYSTEM_PROMPT, content=history)
+                response = self.llm.generate_response(
+                    system_instruction=system_instruction,
+                    content=history,
+                )
                 if debug : print(f"[DEBUG:57] {repr(response)}")
 
                 steps = extract_json_objects(response)
