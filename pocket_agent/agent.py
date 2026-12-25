@@ -16,6 +16,7 @@ class Agent:
         self.mcp = {}
         self.llm = llm
         self.context = context
+        self.chat_history: list[dict[str, str]] = []
 
     def register_tool(self, func, description=None, schema=None):
         def wrapper(*args,**kargs):
@@ -53,9 +54,10 @@ class Agent:
         tools = "\n".join( str(tool) for tool in self.tools.values())
         SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(context=self.context,tools=tools)
 
-        history = [
+        history = self.chat_history.copy()
+        history.append(
             {"role": "user", "content": json.dumps({"type": "user", "user": prompt})}
-        ]
+        )
 
         while True:
             try:
@@ -67,7 +69,12 @@ class Agent:
                     history.append({"role": "user", "content": json.dumps(step)})
                     
                     if step.get("type") == "output":
-                        return step.get("output")
+                        output = step.get("output")
+                        self.chat_history.extend([
+                            {"role": "user", "content": prompt},
+                            {"role": "assistant", "content": output},
+                        ])
+                        return output
                     
                     if step.get("type") == "action":
                         tool_name = step.get("function")

@@ -47,7 +47,7 @@ class GenaiLLM(LLM):
 
         contents = [
             Content(
-                role=entry["role"],
+                role="model" if entry["role"] == "assistant" else entry["role"],
                 parts=[Part(text=entry["content"])]
             )
             for entry in content
