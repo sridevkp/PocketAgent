@@ -11,9 +11,9 @@ from tools import http_get
 from pocket_agent.mcp_client import MCPClient
 
 
-# llm = GenaiLLM(os.getenv("GEMINI_API_KEY"))
+llm = GenaiLLM(os.getenv("GEMINI_API_KEY"))
 # llm = MistralLLM(os.getenv("MISTRAL_API_KEY"))
-llm = CoherelLLM(api_key=os.getenv("COHERE_API_KEY"))
+# llm = CoherelLLM(api_key=os.getenv("COHERE_API_KEY"))
 agent = Agent(llm=llm)
 
 @agent.register_tool
@@ -31,22 +31,21 @@ def get_temperature(place_name: str) -> int:
     """
     return random.randrange(23,40)
 
-agent.register_tool(http_get)
+# agent.register_tool(http_get)
 
 
 async def main():
-    github_mcp = None
+    github_mcp = MCPClient()
     file_system_mcp = MCPClient()
     try:
-        await file_system_mcp.connect_to_local_server("fs-server.py")
-        agent.register_mcp(file_system_mcp)
+        # await file_system_mcp.connect_to_local_server("fs-server.py")
+        # agent.register_mcp(file_system_mcp)
 
-        github_mcp = MCPClient()
-        await github_mcp.connect_to_streamable_http_server(
-            "https://api.githubcopilot.com/mcp/",
-            bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
-        )
-        agent.register_mcp(github_mcp)
+        # await github_mcp.connect_to_streamable_http_server(
+        #     "https://api.githubcopilot.com/mcp/",
+        #     bearer_token=os.getenv("GITHUB_MCP_TOKEN"),
+        # )
+        # agent.register_mcp(github_mcp)
 
         while True:
             prompt = input("> ").strip()
@@ -57,10 +56,12 @@ async def main():
                 print(f"@ {output}")
     finally:
         try:
-            if github_mcp is not None:
-                await github_mcp.close()
-        finally:
-            await file_system_mcp.close()
+            if github_mcp is not None: await github_mcp.close()
+            if file_system_mcp is not None: await file_system_mcp.close()
+        except Exception as exc:
+            print(f"Error closing MCP connections: {exc}", file=sys.stderr)
+            raise
+
         print("MCP connections closed.")
 
 

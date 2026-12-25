@@ -6,6 +6,7 @@ setup(
     packages=find_packages(),
     install_requires=[
         'mcp>=2.0.0',
+        'PyYAML>=6.0',
     ],
     entry_points={
         'console_scripts': [

@@ -33,3 +33,39 @@ This lets the LLM not only reason but also interact with your environment (APIs,
 
 - Extendable: add new tools or model providers easily
 - MCP client support for both local stdio servers and remote SSE servers
+
+## Skills
+
+Skills provide reusable instructions and supporting resource paths. A skill is a
+directory containing a `SKILL.md` file with YAML frontmatter:
+
+```markdown
+---
+name: code-review
+description: Review code for correctness, security, and maintainability.
+---
+
+# Code review
+
+Inspect the change and report actionable findings.
+```
+
+Register and discover skills through an agent's registry:
+
+```python
+from pocket_agent import Agent
+
+agent = Agent(llm=llm)
+# Register one skill, or register all valid skills in the directory.
+agent.register_skills("./skills/")
+# Alternatively: agent.register_skill("./skills/code-review")
+
+matches = agent.skills.discover("review Python code")
+skill = agent.skills.get("code-review")
+print(skill.description)
+print(skill.instructions)
+print(skill.resources)
+```
+
+Discovery uses keyword matching. Skills are not automatically activated, and
+resource files are referenced by path without being loaded or executed.

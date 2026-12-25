@@ -1,10 +1,13 @@
 import logging
 import json
+from pathlib import Path
 
 from .utils import extract_json_objects
 from .system import SYSTEM_PROMPT_TEMPLATE
 from .tool import Tool
 from .llm import LLM
+from .skill import Skill
+from .skill_registry import SkillRegistry
 
 
 logger = logging.getLogger(__name__)
@@ -17,6 +20,15 @@ class Agent:
         self.llm = llm
         self.context = context
         self.chat_history: list[dict[str, str]] = []
+        self.skills = SkillRegistry()
+
+    def register_skill(self, path: str | Path) -> Skill:
+        """Load and register one skill directory."""
+        return self.skills.register(path)
+
+    def register_skills(self, path: str | Path) -> list[Skill]:
+        """Discover and register valid skill directories in a directory."""
+        return self.skills.register_directory(path)
 
     def register_tool(self, func, description=None, schema=None):
         def wrapper(*args,**kargs):
@@ -100,5 +112,6 @@ class Agent:
                     exc,
                 )
                 print("Agent request failed. Check the application logs for details.")
+                raise
                 break
 
